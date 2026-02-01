@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Robux Clicker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+    <link rel="icon" href="https://i.ibb.co/nscB9VnH/IMG-0056.png" type="image/png">
+    <style>
+        body {
+            font-family: 'Lilita One', cursive;
+            overflow: hidden;
+            background-color: #ffffff;
+            /* Предотвращает зум при двойном тапе и убирает задержку клика на мобилках */
+            touch-action: manipulation;
+        }
+
+        #game-screen, #start-screen {
+            display: none;
+        }
+
+        #robux-button {
+            width: 180px;
+            height: 180px;
+            transition: transform 0.1s ease-in-out;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        #robux-button:active {
+            transform: scale(0.9);
+        }
+
+        #particle-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        .particle {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            pointer-events: none;
+            animation: fly-out 0.8s ease-out forwards;
+        }
+        
+        @keyframes fly-out {
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translate(var(--x), var(--y)) scale(0.2) rotate(360deg); opacity: 0; }
+        }
+        
+        #withdraw-modal .modal-card {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+            transform: scale(0.5);
+            opacity: 0;
+        }
+
+        #withdraw-modal.show .modal-card {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .error-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* Специальные стили для кнопок как на фото */
+        .btn-upload {
+            background-color: #e9eaf0;
+            color: #3b4250;
+        }
+        .btn-start {
+            background-color: #246bfd;
+            color: white;
+        }
+        .input-nickname {
+            border: 2px solid #e2e4ed;
+            color: #1a1c23;
+        }
+        .input-nickname::placeholder {
+            color: #9ba3b1;
+        }
+    </style>
+</head>
+<body class="text-[#1a1c23] select-none bg-white">
+
+    <!-- Withdraw Modal -->
+    <div id="withdraw-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[10001]">
+        <div class="modal-card bg-white p-8 rounded-3xl shadow-2xl text-center w-full max-w-sm">
+            <div class="bg-green-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+            <h2 class="text-3xl font-bold mt-4">Success!</h2>
+            <p id="withdraw-message" class="text-gray-500 mt-2 mb-6">Your Robux are being processed and will arrive shortly.</p>
+            <button id="close-modal-button" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl text-xl hover:bg-blue-700 active:scale-95 transition-all shadow-lg">
+                Awesome!
+            </button>
+        </div>
+    </div>
+
+    <!-- Start Screen (Обновлен под фото) -->
+    <div id="start-screen" class="flex fixed inset-0 items-center justify-center p-6 z-[10000] bg-white">
+        <div class="w-full max-w-md text-center flex flex-col items-center">
+            
+            <h1 class="text-5xl font-bold mb-4 text-[#1a1c23] tracking-tight">Welcome!</h1>
+            <p class="text-[#5e6673] text-lg font-bold mb-10">Enter your nickname and upload an avatar.</p>
+            
+            <!-- Avatar Circle -->
+            <div class="mb-10">
+                <img id="avatar-preview" src="https://i.ibb.co/1tRcK2tp/IMG-0055.jpg" class="w-36 h-36 rounded-full object-cover border-[10px] border-[#e2e4ed]">
+            </div>
+            
+            <!-- Nickname Input -->
+            <input type="text" id="nickname-input" placeholder="Enter your nickname" 
+                class="input-nickname w-full p-4 mb-4 rounded-xl text-center text-xl font-bold focus:outline-none transition-all" maxlength="15">
+            
+            <!-- Upload Button (Label) -->
+            <label for="avatar-input" class="btn-upload w-full p-4 mb-4 rounded-xl text-xl font-bold cursor-pointer hover:bg-[#dfe1e9] transition-colors">
+                Upload Avatar
+            </label>
+            <input type="file" id="avatar-input" accept="image/*" class="hidden">
+            
+            <!-- Start Game Button -->
+            <button id="start-button" class="btn-start w-full p-4 rounded-xl text-xl font-bold hover:bg-[#1a5ce6] active:scale-95 transition-all">
+                Start Game
+            </button>
+            
+            <p id="error-text" class="text-red-500 text-sm mt-4 opacity-0 transition-opacity">Please enter your name</p>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="min-h-screen flex flex-col items-center justify-between py-12 px-4 bg-slate-50">
+        <div class="text-center">
+            <h1 class="text-4xl md:text-6xl font-black uppercase text-gray-300 tracking-tighter">Robux Clicker</h1>
+        </div>
+
+        <div class="flex flex-col items-center">
+            <div class="relative group">
+                <div class="absolute inset-0 bg-blue-400 rounded-full blur-2xl opacity-20 group-hover:opacity-40 transition-opacity"></div>
+                <img id="robux-button" src="https://i.ibb.co/nscB9VnH/IMG-0056.png" alt="Robux Icon" class="relative cursor-pointer hover:rotate-3 active:rotate-0">
+            </div>
+            
+            <div id="player-info" class="flex flex-col items-center mt-12 bg-white/80 backdrop-blur-md px-8 py-4 rounded-3xl shadow-xl border border-white">
+                <img id="player-avatar" src="" alt="Avatar" class="w-16 h-16 rounded-full border-4 border-white object-cover shadow-md -mt-12">
+                <span id="player-nickname" class="mt-2 font-black text-2xl text-gray-800 uppercase tracking-wide"></span>
+            </div>
+        </div>
+
+        <div class="w-full max-w-xs">
+            <button id="withdraw-button" class="w-full bg-green-500 text-white font-black py-5 px-8 rounded-2xl text-2xl hover:bg-green-600 active:scale-95 transition-all shadow-xl shadow-green-100">
+                WITHDRAW
+            </button>
+        </div>
+    </div>
+
+    <div id="particle-container"></div>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const nicknameInput = document.getElementById('nickname-input');
+        const errorText = document.getElementById('error-text');
+        const avatarInput = document.getElementById('avatar-input');
+        const avatarPreview = document.getElementById('avatar-preview');
+        const startButton = document.getElementById('start-button');
+        const playerAvatar = document.getElementById('player-avatar');
+        const playerNickname = document.getElementById('player-nickname');
+        const robuxButton = document.getElementById('robux-button');
+        const particleContainer = document.getElementById('particle-container');
+        const withdrawButton = document.getElementById('withdraw-button');
+        const withdrawModal = document.getElementById('withdraw-modal');
+        const closeModalButton = document.getElementById('close-modal-button');
+
+        let avatarSrc = avatarPreview.src;
+
+        avatarInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    avatarSrc = event.target.result;
+                    avatarPreview.src = avatarSrc;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        startButton.addEventListener('click', () => {
+            const nickname = nicknameInput.value.trim();
+            if (!nickname) {
+                nicknameInput.classList.add('error-shake');
+                errorText.style.opacity = '1';
+                setTimeout(() => {
+                    nicknameInput.classList.remove('error-shake');
+                }, 500);
+                return;
+            }
+            
+            playerNickname.textContent = nickname;
+            playerAvatar.src = avatarSrc;
+            
+            startScreen.style.opacity = '0';
+            startScreen.style.transition = 'opacity 0.5s ease';
+            setTimeout(() => {
+                startScreen.style.display = 'none';
+                gameScreen.style.display = 'flex';
+                gameScreen.style.opacity = '0';
+                setTimeout(() => {
+                    gameScreen.style.transition = 'opacity 0.5s ease';
+                    gameScreen.style.opacity = '1';
+                }, 10);
+            }, 500);
+        });
+
+        nicknameInput.addEventListener('input', () => {
+            errorText.style.opacity = '0';
+        });
+
+        robuxButton.addEventListener('click', (e) => {
+            createParticleBurst(e.clientX, e.clientY);
+            const playerInfo = document.getElementById('player-info');
+            playerInfo.style.transform = 'scale(1.05)';
+            setTimeout(() => {
+                playerInfo.style.transform = 'scale(1)';
+            }, 100);
+        });
+        
+        withdrawButton.addEventListener('click', () => {
+            withdrawModal.classList.remove('hidden');
+            withdrawModal.classList.add('flex');
+            void withdrawModal.offsetWidth;
+            withdrawModal.classList.add('show');
+        });
+        
+        closeModalButton.addEventListener('click', () => {
+            withdrawModal.classList.remove('show');
+            setTimeout(() => {
+                withdrawModal.classList.add('hidden');
+                withdrawModal.classList.remove('flex');
+            }, 300);
+        });
+        
+        function createParticleBurst(x, y) {
+            const particleCount = 10;
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('img');
+                particle.src = 'https://i.ibb.co/nscB9VnH/IMG-0056.png';
+                particle.classList.add('particle');
+                
+                const startX = x + (Math.random() - 0.5) * 20;
+                const startY = y + (Math.random() - 0.5) * 20;
+                
+                particle.style.left = `${startX - 20}px`;
+                particle.style.top = `${startY - 20}px`;
+                
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = 100 + Math.random() * 200;
+                const tx = Math.cos(angle) * velocity;
+                const ty = Math.sin(angle) * velocity;
+                
+                particle.style.setProperty('--x', `${tx}px`);
+                particle.style.setProperty('--y', `${ty}px`);
+                
+                particleContainer.appendChild(particle);
+                
+                particle.addEventListener('animationend', () => {
+                    particle.remove();
+                });
+            }
+        }
+        
+        window.onload = () => {
+            startScreen.style.display = 'flex';
+        };
+    </script>
+
+</body>
+</html>
